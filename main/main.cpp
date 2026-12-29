@@ -45,6 +45,7 @@ public:
 
     void listKeys(std::string pattern = "", bool secret_only = false)
     {
+        std::cout <<"Keys we have \n";
         for (auto r : ph->listKeys(pattern, secret_only)) {
             std::cout << "we have " << r.getKeyStr() << "\n";
         }
@@ -105,7 +106,7 @@ public:
                        false,
                        emptyMap,
                        [&](std::string path) {
-                           std::cout << "found in " << path << " mth " << ph->useMultiThread()
+                           std::cout << "found in " << path << " mth " //<< ph->useMultiThread()
                                      << "\n";
                            return true;
                        });
