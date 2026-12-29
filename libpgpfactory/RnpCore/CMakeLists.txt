@@ -18,7 +18,7 @@ if(UNIX AND NOT WIN32)
     FetchContent_Declare(
         rnp
         GIT_REPOSITORY "${RNP_GIT_URL}"
-        GIT_TAG        v0.19.0-rc.2
+        GIT_TAG        v0.19.0-rc.2  # v0.18.1
         GIT_SUBMODULES_RECURSE TRUE
     )
     FetchContent_MakeAvailable(rnp)
