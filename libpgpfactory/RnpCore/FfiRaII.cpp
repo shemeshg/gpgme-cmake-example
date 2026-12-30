@@ -198,4 +198,24 @@ void FfiRaII::initPgpFactory()
     }
     load_keyrings(true);
     rnp_ffi_set_pass_provider(ffi, pass_provider, this);
+
+
+    // Compatibility override for legacy RSA PKCS#1 v1.5 encryption.
+    // Remove when legacy RSA encryption support is no longer required.
+    if (allowLegacyRsaEncryption) {
+        rnp_result_t ret = rnp_add_security_rule(
+            ffi,
+            RNP_FEATURE_PK_ALG,
+            "RSA",
+            RNP_SECURITY_OVERRIDE | RNP_SECURITY_ENCRYPT,
+            0,
+            RNP_SECURITY_DEFAULT
+            );
+
+        if (ret != RNP_SUCCESS) {
+            throw std::runtime_error(
+                "Failed to configure legacy RSA encryption policy"
+                );
+        }
+    }
 }

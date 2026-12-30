@@ -35,7 +35,7 @@ public:
     
 private:
     rnp_ffi_t ffi = NULL;
-
+    const bool allowLegacyRsaEncryption = true;
 
 
     static bool pass_provider(rnp_ffi_t ffi,
