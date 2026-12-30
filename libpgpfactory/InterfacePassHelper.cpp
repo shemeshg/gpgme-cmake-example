@@ -31,6 +31,7 @@ public:
             }
 #else
             helper = std::make_unique<RnpHelper>(rnpHomePath);
+            helper->rnpPasswdPrompt = rnpPasswdPrompt;
 #endif
         }
         return helper.get();
