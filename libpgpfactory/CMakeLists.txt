@@ -91,41 +91,62 @@ if(UNIX)
     set (target_link_list ${target_link_list} Gpgmepp  ${LibGpgError_LIBRARIES} )    
 endif()
 
-SET(USE_GNUPG_ON_WINDOWS OFF)
-if (WINDOWS AND USE_GNUPG_ON_WINDOWS)
-    # Create an IMPORTED target for the libgpgmepp6-6 DLL
-    add_library(libgpgmepp6-6 SHARED IMPORTED)
-    # Set the location of the DLL file
-    set_target_properties(libgpgmepp6-6 PROPERTIES
-    IMPORTED_LOCATION "C:/Program Files (x86)/Gpg4win/bin_64/libgpgmepp6-6.dll"
-    )
-    # Set the location of the .imp file
-    set_target_properties(libgpgmepp6-6 PROPERTIES
-    IMPORTED_IMPLIB "C:/Program Files (x86)/Gpg4win/lib/libgpgme.imp"
-    )
-    # Set the include directories for the IMPORTED target
-    set_target_properties(libgpgmepp6-6 PROPERTIES
-    INTERFACE_INCLUDE_DIRECTORIES "C:/Program Files (x86)/Gpg4win/include"
-    )
+SET(USE_GNUPG_ON_WINDOWS ON)
+if(WIN32 AND MSVC AND USE_GNUPG_ON_WINDOWS)
+    # Normalize the target architecture string (handles both Visual Studio and Ninja/NMake generators)
+    if(DEFINED CMAKE_GENERATOR_PLATFORM AND NOT CMAKE_GENERATOR_PLATFORM STREQUAL "")
+        set(_target_arch "${CMAKE_GENERATOR_PLATFORM}")
+    else()
+        set(_target_arch "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
 
-    # Create an IMPORTED target for the libgpg-error6-0 DLL
-    add_library(libgpg-error6-0 SHARED IMPORTED)
-    # Set the location of the DLL file
-    set_target_properties(libgpg-error6-0 PROPERTIES
-    IMPORTED_LOCATION "C:/Program Files (x86)/Gpg4win/bin_64/libgpg-error6-0.dll"
-    )
-    # Set the location of the .imp file
-    set_target_properties(libgpg-error6-0 PROPERTIES
-    IMPORTED_IMPLIB "C:/Program Files (x86)/Gpg4win/lib/libgpg-error.imp"
-    )
-    # Set the include directories for the IMPORTED target
-    set_target_properties(libgpg-error6-0 PROPERTIES
-    INTERFACE_INCLUDE_DIRECTORIES "C:/Program Files (x86)/Gpg4win/include"
-    )
+    string(TOLOWER "${_target_arch}" _target_arch_lower)
 
-    # Link your executable target against the IMPORTED targets
-    set (target_link_list ${target_link_list} libgpgmepp6-6 libgpg-error6-0)   
+    if(_target_arch_lower MATCHES "^(win32|x86|i[3-6]86)$")
+
+        # Create an IMPORTED target for the libgpgmepp6-6 DLL
+        add_library(libgpgmepp6-6 SHARED IMPORTED)
+        # Set the location of the DLL file
+        set_target_properties(libgpgmepp6-6 PROPERTIES
+        IMPORTED_LOCATION "C:/Program Files (x86)/Gpg4win/bin_64/libgpgmepp6-6.dll"
+        )
+        # Set the location of the .imp file
+        set_target_properties(libgpgmepp6-6 PROPERTIES
+        IMPORTED_IMPLIB "C:/Program Files (x86)/Gpg4win/lib/libgpgme.imp"
+        )
+        # Set the include directories for the IMPORTED target
+        set_target_properties(libgpgmepp6-6 PROPERTIES
+        INTERFACE_INCLUDE_DIRECTORIES "C:/Program Files (x86)/Gpg4win/include"
+        )
+
+        # Create an IMPORTED target for the libgpg-error6-0 DLL
+        add_library(libgpg-error6-0 SHARED IMPORTED)
+        # Set the location of the DLL file
+        set_target_properties(libgpg-error6-0 PROPERTIES
+        IMPORTED_LOCATION "C:/Program Files (x86)/Gpg4win/bin_64/libgpg-error6-0.dll"
+        )
+        # Set the location of the .imp file
+        set_target_properties(libgpg-error6-0 PROPERTIES
+        IMPORTED_IMPLIB "C:/Program Files (x86)/Gpg4win/lib/libgpg-error.imp"
+        )
+        # Set the include directories for the IMPORTED target
+        set_target_properties(libgpg-error6-0 PROPERTIES
+        INTERFACE_INCLUDE_DIRECTORIES "C:/Program Files (x86)/Gpg4win/include"
+        )
+
+        # Link your executable target against the IMPORTED targets
+        set (target_link_list ${target_link_list} libgpgmepp6-6 libgpg-error6-0)   
+
+    elseif(_target_arch_lower MATCHES "^(x64|amd64|x86_64)$")
+        message(STATUS "wow you are so modern, you are most cool person in the world")
+    elseif(_target_arch_lower MATCHES "^(arm64|aarch64)$")
+        message(WARNING "arm gnupg not supported yet")
+    else()
+        message(STATUS "Unknown MSVC architecture: ${_target_arch}")
+    endif()
 endif()
+
+
 
 target_link_libraries(libpgpfactory ${target_link_list})
 

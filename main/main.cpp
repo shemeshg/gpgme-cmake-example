@@ -119,24 +119,25 @@ private:
 
 int main(int, char **)
 {
-    std::string testFile = "/Volumes/RAM_Disk_4G/tmp/file.gpg";
+    std::string testFile = "C:\\Users\\windows\\AppData\\Local\\gopass\\stores\\root\\sourcefoge.gpg";
 
     PassSimpleBal bal{true};
 
     bal.listKeys();
-    /*
+    
     for (int i = 0; i < 3; ++i) {
-        std::string s = bal.decryptTestFile("/Volumes/RAM_Disk_4G/tmpRepo/template.gpg");
-        std::cout << "yes" << "\n";
+        std::cout << "** attemp 1 \n";
+        std::string s = bal.decryptTestFile(testFile);
+        std::cout << "yes:\n"<<s << "\n";
     }
-    */
+    
 
-
-    bal.searchDown("/Volumes/RAM_Disk_4G/tmpRepo/", ".*.*",
+     /*
+    bal.searchDown("C:\\Users\\windows\\AppData\\Local\\gopass\\stores\\root", ".*.*",
                        ".*a.*"); 
 
     
-    /*
+   
    
     bal.setSigners({"1CA9424DDD85177F"});
     std::cout << "** from GnuPg \n";
