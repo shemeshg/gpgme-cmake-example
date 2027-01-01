@@ -1,7 +1,7 @@
 #include "InterfacePassHelper.h"
 #include "RnpHelper.h"
 #include "RnpLoginRequestException.h"
-#if defined(__APPLE__) || defined(__linux__)
+#if defined(HAS_GPGME_BACKEND)
 #include "libpasshelper.h"
 #endif
 #include <regex>
@@ -22,7 +22,7 @@ public:
       std::string rnpHomePath,std::function<bool(RnpLoginRequestException &e)> rnpPasswdPrompt )
     {
         if (helper == nullptr) {
-#if defined(__APPLE__) || defined(__linux__)
+#if defined(HAS_GPGME_BACKEND)
             if (isRnPgp) {
                 helper = std::make_unique<RnpHelper>(rnpHomePath);
                 helper->rnpPasswdPrompt = rnpPasswdPrompt;
