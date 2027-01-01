@@ -79,7 +79,6 @@ if(WIN32 AND MSVC AND USE_GNUPG_ON_WINDOWS)
             "${GPG4WIN_BIN_DIR}/libassuan-*.dll"
             "${GPG4WIN_BIN_DIR}/libassuan6-*.dll"
             "${GPG4WIN_BIN_DIR}/libwinpthread-*.dll"
-            "${GPG4WIN_BIN_DIR}/gpgme-w32spawn.exe"
         )
         find_program(GPG_EXECUTABLE_FOUND gpg
             PATHS
