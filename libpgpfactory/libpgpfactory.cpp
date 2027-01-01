@@ -25,7 +25,7 @@ std::string PgpmeDataRII::getString()
 
     std::function<void(int, char *)> func = [&](int ret, char *buf)
     {
-        stream << std::string(buf).substr(0, ret);
+        stream.write(buf, ret);
     };
 
     getData(func);
@@ -44,12 +44,12 @@ void PgpmeDataRII::PrintStdout()
 
 void PgpmeDataRII::writeToFile(std::string fileName)
 {
-    std::ofstream myfile(fileName);
+    std::ofstream myfile(fileName, std::ios::binary);
     if (myfile.is_open())
     {
         std::function<void(int, char *)> func = [&](int ret, char *buf)
         {
-            myfile << std::string(buf).substr(0, ret);
+            myfile.write(buf, ret);
         };
         getData(func);
         myfile.close();
@@ -70,9 +70,7 @@ void PgpmeDataRII::closeFiles()
 {
     if (oBuffFileIsOpened)
     {
-
         fclose(oBuffFile);
-
     }
     if (iBuffFileIsOpened)
     {
@@ -82,7 +80,6 @@ void PgpmeDataRII::closeFiles()
 
 void PgpmeDataRII::getData(std::function<void(int, char *)> func)
 {
-
 #define BUF_SIZE 512
     char buf[BUF_SIZE + 1];
     int ret;
@@ -102,8 +99,9 @@ void PgpmeDataRII::getData(std::function<void(int, char *)> func)
        read position. */
     ret = gpgme_data_seek(d, 0, SEEK_SET);
 
-    if (ret) {
-        std::throw_with_nested(std::runtime_error(std::to_string(errno)));   
+    if (ret)
+    {
+        std::throw_with_nested(std::runtime_error(std::to_string(errno)));
     }
 }
 
@@ -111,9 +109,7 @@ PgpmeDataRII::PgpmeDataRII(std::string s, PgmeDataInitType typ)
 {
     if (typ == FROM_STRING)
     {
-
         gpgme_error_t err = gpgme_data_new_from_mem(&d, s.data(), s.size(), 1);
-
         if (gpg_err_code(err))
         {
             std::throw_with_nested(std::runtime_error(gpgme_strerror(err)));
@@ -121,33 +117,17 @@ PgpmeDataRII::PgpmeDataRII(std::string s, PgmeDataInitType typ)
     }
     else if (typ == FROM_FILENAME)
     {
-        iBuffFile = fopen(s.c_str(), "r");
-
-        if (iBuffFile)
-        {
-            iBuffFileIsOpened = true;
-            gpgme_error_t err = gpgme_data_new_from_stream(&d, iBuffFile);
-            failIfErr(err);
-        }
-        else
-        {
-            std::throw_with_nested(std::runtime_error("Unable to open file"));
-        }
+        // Let libgpgme open and copy the file directly in its own CRT (avoids MSVC <-> MinGW FILE* mismatch)
+        gpgme_error_t err = gpgme_data_new_from_file(&d, s.c_str(), 1);
+        failIfErr(err);
     }
     else if (typ == TO_FILENAME)
     {
-        oBuffFile = fopen(s.c_str(), "w+");
-
-        if (oBuffFile)
-        {
-            oBuffFileIsOpened = true;
-            gpgme_error_t err = gpgme_data_new_from_stream(&d, oBuffFile);
-            failIfErr(err);
-        }
-        else
-        {
-            std::throw_with_nested(std::runtime_error("Unable to open file"));
-        }
+        // Set the output filename directly on the GPGME data object so libgpgme writes it in its own CRT
+        gpgme_error_t err = gpgme_data_new(&d);
+        failIfErr(err);
+        err = gpgme_data_set_file_name(d, s.c_str());
+        failIfErr(err);
     }
 }
 
@@ -159,17 +139,14 @@ GpgMeKeys::~GpgMeKeys()
     }
 }
 
-
-
 void GpgFactory::initPgpFactory()
 {
     if (ctxInitialized)
     {
         return;
     }
-    init_gpgme(GPGME_PROTOCOL_OpenPGP);    
+    init_gpgme(GPGME_PROTOCOL_OpenPGP);
     gpgme_error_t err = gpgme_new(&ctx);
-    gpgme_check_version(NULL);
     failIfErr(err);
     ctxInitialized = true;
 }
@@ -207,9 +184,10 @@ std::unique_ptr<GpgMeKeys> GpgFactory::getGpgMeKeys(std::vector<std::string> &pa
 
 void GpgFactory::exportPublicKey(std::string const &keyId, std::string const &filePath)
 {
-    PgpmeDataRII dout{filePath, TO_FILENAME};
+    PgpmeDataRII dout{};
     gpgme_error_t err = gpgme_op_export(ctx, keyId.c_str(), 0, dout.d);
     failIfErr(err);
+    dout.writeToFile(filePath);
 }
 
 void GpgFactory::trustPublicKey(std::string const &keyId)
@@ -217,7 +195,7 @@ void GpgFactory::trustPublicKey(std::string const &keyId)
     std::vector<std::string> keys{};
     keys.push_back(keyId);
 
-    std::unique_ptr<GpgMeKeys> aryKeysToTrust = getGpgMeKeys(keys,false);
+    std::unique_ptr<GpgMeKeys> aryKeysToTrust = getGpgMeKeys(keys, false);
 
     gpgme_key_t *key = &aryKeysToTrust->gpgmeKeys[0];
 
@@ -230,25 +208,23 @@ void GpgFactory::importPublicKey(std::string const &filePath, bool doTrust)
     PgpmeDataRII din{filePath, FROM_FILENAME};
     gpgme_error_t err = gpgme_op_import(ctx, din.d);
     failIfErr(err);
-    gpgme_import_result_t result = gpgme_op_import_result (ctx);
-    if (result->considered == 0) {
+    gpgme_import_result_t result = gpgme_op_import_result(ctx);
+    if (result->considered == 0)
+    {
         std::throw_with_nested(std::runtime_error("No valid pub file: " + filePath));
     }
-    if (doTrust){
+    if (doTrust)
+    {
         trustPublicKey(result->imports->fpr);
     }
-    
-
-    
 }
 
 void GpgFactory::decryptValidate(PgpmeDataRII &in, PgpmeDataRII &out, bool doValidate)
 {
-
     if (doValidate)
     {
         gpgme_error_t err = gpgme_op_decrypt_verify(ctx, in.d, out.d);
-        failIfErr(err);                
+        failIfErr(err);
     }
     else
     {
@@ -264,8 +240,8 @@ void GpgFactory::decryptValidate(PgpmeDataRII &in, PgpmeDataRII &out, bool doVal
 
     gpgme_verify_result_t vresult = gpgme_op_verify_result(ctx);
 
-    //gpgme_recipient_t recipient = decrypt_result->recipients;
-    if (doValidate) {
+    if (doValidate)
+    {
         gpgme_signature_t signatures = vresult->signatures;
         while (signatures)
         {
@@ -273,11 +249,17 @@ void GpgFactory::decryptValidate(PgpmeDataRII &in, PgpmeDataRII &out, bool doVal
             signatures = signatures->next;
         }
     }
+
+    const char *outFile = gpgme_data_get_file_name(out.d);
+    if (outFile != nullptr)
+    {
+        out.writeToFile(outFile);
+    }
 }
 
 void GpgFactory::encryptSign(PgpmeDataRII &in, PgpmeDataRII &out, std::vector<std::string> encryptTo, bool doSign)
 {
-    auto gpgmeKeysTo = getGpgMeKeys(encryptTo,false);
+    auto gpgmeKeysTo = getGpgMeKeys(encryptTo, false);
 
     gpgme_key_t *key = &gpgmeKeysTo->gpgmeKeys[0];
     if (doSign)
@@ -315,6 +297,12 @@ void GpgFactory::encryptSign(PgpmeDataRII &in, PgpmeDataRII &out, std::vector<st
             }
         }
     }
+
+    const char *outFile = gpgme_data_get_file_name(out.d);
+    if (outFile != nullptr)
+    {
+        out.writeToFile(outFile);
+    }
 }
 
 void GpgFactory::setCtxSigners(std::vector<std::string> signedBy)
@@ -326,7 +314,7 @@ void GpgFactory::setCtxSigners(std::vector<std::string> signedBy)
     gpgme_error_t err = gpgme_set_keylist_mode(ctx, kmode);
     failIfErr(err);
     gpgme_signers_clear(ctx);
-    pgpMeKeysSigners = getGpgMeKeys(signedBy,true);
+    pgpMeKeysSigners = getGpgMeKeys(signedBy, true);
     for (auto r : pgpMeKeysSigners->gpgmeKeys)
     {
         if (r != NULL)
@@ -337,7 +325,7 @@ void GpgFactory::setCtxSigners(std::vector<std::string> signedBy)
 }
 
 std::vector<GpgKeys> GpgFactory::listKeys(const std::string pattern, bool secret_only)
-{    
+{
     std::vector<GpgKeys> retKeys = {};
 
     checkCtxInitialized();
@@ -349,7 +337,7 @@ std::vector<GpgKeys> GpgFactory::listKeys(const std::string pattern, bool secret
         if (err)
             break;
         GpgKeys k;
-        k.foundUsingPattern=pattern;
+        k.foundUsingPattern = pattern;
         setGpgKeysFromGpgme_key_t(k, key, retKeys);
         gpgme_key_unref(key);
     }
@@ -421,13 +409,6 @@ void GpgFactory::check_sign_result(gpgme_key_t key, gpgme_sign_result_t result, 
         std::string str = "Wrong pubkey algorithm reported: \n";
         std::throw_with_nested(std::runtime_error(str));
     }
-    /*
-    if (strcmp(fpr, result->signatures->fpr))
-    {
-      std::string str = "Wrong fingerprint reported: " + std::string(result->signatures->fpr) + "is not " + fpr + "\n";
-      std::throw_with_nested(std::runtime_error(str));
-    }
-    */
 }
 
 void GpgFactory::init_gpgme(gpgme_protocol_t proto)
@@ -437,6 +418,14 @@ void GpgFactory::init_gpgme(gpgme_protocol_t proto)
     gpgme_check_version(NULL);
     setlocale(LC_ALL, "");
     gpgme_set_locale(NULL, LC_CTYPE, setlocale(LC_CTYPE, NULL));
+
+#if defined(_WIN32) && defined(GPG_EXECUTABLE_PATH)
+    err = gpgme_set_engine_info(proto, GPG_EXECUTABLE_PATH, NULL);
+    if (err)
+    {
+        std::throw_with_nested(std::runtime_error(gpgme_strerror(err)));
+    }
+#endif
 
     err = gpgme_engine_check_version(proto);
     if (err)

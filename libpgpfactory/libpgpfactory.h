@@ -1,6 +1,8 @@
 #pragma once
 
+#include <string>
 #include <vector>
+#include <filesystem>
 #include <gpgme.h>
 #include <memory>
 #include <functional>

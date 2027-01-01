@@ -20,6 +20,7 @@ add_subdirectory(RnpCore)
 set(HAS_GPGME_BACKEND OFF)
 set(target_link_list RnpCore)
 set(GPG4WIN_RUNTIME_DLLS "")
+unset(GPG_EXECUTABLE_FOUND CACHE)
 
 # 1. Detect and configure GPGME backend per platform
 if(UNIX)
@@ -71,10 +72,21 @@ if(WIN32 AND MSVC AND USE_GNUPG_ON_WINDOWS)
 
         list(APPEND target_link_list libgpgmepp6-6 libgpg-error6-0)
         file(GLOB GPG4WIN_RUNTIME_DLLS
-            "${GPG4WIN_BIN_DIR}/libgpgme*.dll"
-            "${GPG4WIN_BIN_DIR}/libgpg-error*.dll"
-            "${GPG4WIN_BIN_DIR}/libassuan*.dll"
-            "${GPG4WIN_BIN_DIR}/libwinpthread*.dll"
+            "${GPG4WIN_BIN_DIR}/libgpgme-*.dll"
+            "${GPG4WIN_BIN_DIR}/libgpgme6-*.dll"
+            "${GPG4WIN_BIN_DIR}/libgpg-error-*.dll"
+            "${GPG4WIN_BIN_DIR}/libgpg-error6-*.dll"
+            "${GPG4WIN_BIN_DIR}/libassuan-*.dll"
+            "${GPG4WIN_BIN_DIR}/libassuan6-*.dll"
+            "${GPG4WIN_BIN_DIR}/libwinpthread-*.dll"
+            "${GPG4WIN_BIN_DIR}/gpgme-w32spawn.exe"
+        )
+        find_program(GPG_EXECUTABLE_FOUND gpg
+            PATHS
+                "C:/Program Files/GnuPG/bin"
+                "${GPG4WIN_BIN_DIR}"
+                "C:/Program Files (x86)/GnuPG/bin"
+            NO_DEFAULT_PATH
         )
         set(HAS_GPGME_BACKEND ON)
 
@@ -153,7 +165,7 @@ if(WIN32 AND MSVC AND USE_GNUPG_ON_WINDOWS)
 
         list(APPEND target_link_list gpgme gpg-error)
 
-        # Collect Gpg4win runtime DLLs (version-agnostic)
+        # Collect Gpg4win runtime DLLs and spawn helper (version-agnostic)
         file(GLOB GPG4WIN_RUNTIME_DLLS
             "${GPG4WIN_BIN_DIR}/libgpgme-*.dll"
             "${GPG4WIN_BIN_DIR}/libgpgme6-*.dll"
@@ -162,6 +174,14 @@ if(WIN32 AND MSVC AND USE_GNUPG_ON_WINDOWS)
             "${GPG4WIN_BIN_DIR}/libassuan-*.dll"
             "${GPG4WIN_BIN_DIR}/libassuan6-*.dll"
             "${GPG4WIN_BIN_DIR}/libwinpthread-*.dll"
+            "${GPG4WIN_BIN_DIR}/gpgme-w32spawn.exe"
+        )
+        find_program(GPG_EXECUTABLE_FOUND gpg
+            PATHS
+                "C:/Program Files/GnuPG/bin"
+                "${GPG4WIN_BIN_DIR}"
+                "C:/Program Files (x86)/GnuPG/bin"
+            NO_DEFAULT_PATH
         )
         set(HAS_GPGME_BACKEND ON)
 
@@ -172,8 +192,8 @@ if(WIN32 AND MSVC AND USE_GNUPG_ON_WINDOWS)
     endif()
 endif()
 
-# Expose detected DLLs to parent/root scopes so executables can copy or install them
-set(GPG4WIN_RUNTIME_DLLS "${GPG4WIN_RUNTIME_DLLS}" CACHE INTERNAL "Gpg4win runtime DLLs to deploy")
+# Expose detected DLLs and spawn helper to parent/root scopes so executables can copy or install them
+set(GPG4WIN_RUNTIME_DLLS "${GPG4WIN_RUNTIME_DLLS}" CACHE INTERNAL "Gpg4win runtime DLLs and helpers to deploy")
 
 # Helper function any executable target can call: copy_gpg4win_dlls(pass-cpp)
 function(copy_gpg4win_dlls TARGET_EXE)
@@ -240,13 +260,20 @@ if(HAS_GPGME_BACKEND)
     target_compile_definitions(libpgpfactory PUBLIC HAS_GPGME_BACKEND)
 endif()
 
+if(GPG_EXECUTABLE_FOUND)
+    file(TO_NATIVE_PATH "${GPG_EXECUTABLE_FOUND}" _gpg_exe_native)
+    string(REPLACE "\\" "\\\\" _gpg_exe_escaped "${_gpg_exe_native}")
+    message(STATUS "Using Gpg4win gpg executable: ${_gpg_exe_native}")
+    target_compile_definitions(libpgpfactory PUBLIC GPG_EXECUTABLE_PATH="${_gpg_exe_escaped}")
+endif()
+
 target_link_libraries(libpgpfactory ${target_link_list})
 
 target_include_directories(libpgpfactory PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/export
 )
 
-# Automatically stage runtime DLLs into build/bin when libpgpfactory builds
+# Automatically stage runtime DLLs and gpgme-w32spawn.exe into build/bin when libpgpfactory builds
 if(WIN32 AND GPG4WIN_RUNTIME_DLLS)
     set(_default_bin_dir "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
     if(NOT _default_bin_dir)
@@ -258,7 +285,7 @@ if(WIN32 AND GPG4WIN_RUNTIME_DLLS)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${GPG4WIN_RUNTIME_DLLS}
             "${_default_bin_dir}"
-        COMMENT "Staging Gpg4win runtime DLLs into ${_default_bin_dir}"
+        COMMENT "Staging Gpg4win runtime files into ${_default_bin_dir}"
     )
 endif()
 
